@@ -1,0 +1,128 @@
+services:
+  control-plane:
+    image: cluster-proxy-demo:latest
+    build:
+      context: ../..
+      dockerfile: deploy/docker-compose/Dockerfile
+    command:
+      - control-plane
+      - --listen
+      - 0.0.0.0:8443
+      - --db-path
+      - /data/cp/control-plane.db
+      - --signing-key-path
+      - /data/cp/cp-signing.key
+      - --public-base-url
+      - http://control-plane:8443
+    environment:
+      CP_OPERATOR_TOKEN: ${CP_OPERATOR_TOKEN:-demo-operator-token}
+    ports:
+      - "8443:8443"
+    volumes:
+      - cp_data:/data/cp
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -H 'Authorization: Bearer demo-operator-token' http://127.0.0.1:8443/api/v1/clusters >/dev/null"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  proxy-1:
+    image: cluster-proxy-demo:latest
+    build:
+      context: ../..
+      dockerfile: deploy/docker-compose/Dockerfile
+    depends_on:
+      control-plane:
+        condition: service_healthy
+    command:
+      - proxy
+      - --node-id
+      - "1"
+      - --raft-addr
+      - proxy-1:7001
+      - --admin-addr
+      - 0.0.0.0:9090
+      - --data-dir
+      - /data/node
+      - --control-plane-url
+      - http://control-plane:8443
+      - --peers
+      - 1=proxy-1:7001,2=proxy-2:7001,3=proxy-3:7001
+      - --bootstrap
+      - --poll-interval-ms
+      - "30000"
+    ports:
+      - "8081:8080"
+      - "9091:9090"
+    volumes:
+      - proxy1_data:/data/node
+      - cluster_secrets:/data/node/secrets
+
+  proxy-2:
+    image: cluster-proxy-demo:latest
+    build:
+      context: ../..
+      dockerfile: deploy/docker-compose/Dockerfile
+    depends_on:
+      control-plane:
+        condition: service_healthy
+    command:
+      - proxy
+      - --node-id
+      - "2"
+      - --raft-addr
+      - proxy-2:7001
+      - --admin-addr
+      - 0.0.0.0:9090
+      - --data-dir
+      - /data/node
+      - --control-plane-url
+      - http://control-plane:8443
+      - --peers
+      - 1=proxy-1:7001,2=proxy-2:7001,3=proxy-3:7001
+      - --poll-interval-ms
+      - "30000"
+    ports:
+      - "8082:8080"
+      - "9092:9090"
+    volumes:
+      - proxy2_data:/data/node
+      - cluster_secrets:/data/node/secrets
+
+  proxy-3:
+    image: cluster-proxy-demo:latest
+    build:
+      context: ../..
+      dockerfile: deploy/docker-compose/Dockerfile
+    depends_on:
+      control-plane:
+        condition: service_healthy
+    command:
+      - proxy
+      - --node-id
+      - "3"
+      - --raft-addr
+      - proxy-3:7001
+      - --admin-addr
+      - 0.0.0.0:9090
+      - --data-dir
+      - /data/node
+      - --control-plane-url
+      - http://control-plane:8443
+      - --peers
+      - 1=proxy-1:7001,2=proxy-2:7001,3=proxy-3:7001
+      - --poll-interval-ms
+      - "30000"
+    ports:
+      - "8083:8080"
+      - "9093:9090"
+    volumes:
+      - proxy3_data:/data/node
+      - cluster_secrets:/data/node/secrets
+
+volumes:
+  cp_data:
+  proxy1_data:
+  proxy2_data:
+  proxy3_data:
+  cluster_secrets:

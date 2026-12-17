@@ -1,0 +1,12 @@
+[package]
+name = "rate-limit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono.workspace = true
+common = { path = "../common" }
+dashmap.workspace = true
+policy = { path = "../policy" }
+thiserror.workspace = true
